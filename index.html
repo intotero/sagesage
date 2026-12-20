@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Share+Tech+Mono&display=swap">
+<style>
+:root{
+  --void:#000001;--plum:#58375D;--thistle:#D8BFD8;--accent:#C9A0D4;
+  --glass:rgba(6,3,12,.82);--border:rgba(201,160,212,.09);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{font-family:'Inter',sans-serif;color:var(--thistle);background:var(--void)}
+
+/* ── LOADER ──────────────────────────────────────────────── */
+#loader{
+  position:fixed;inset:0;z-index:9999;
+  background:var(--void);
+  display:flex;align-items:center;justify-content:center;
+  transition:opacity .6s ease;
+}
+#loader.fade{opacity:0;pointer-events:none}
+.ld-wrap{text-align:center;font-size:clamp(16px,.85vw,40px);width:13.75em}
+.ld-label{
+  font:600 .8em/1 'Share Tech Mono',monospace;
+  letter-spacing:.22em;text-transform:uppercase;
+  color:rgba(201,160,212,.55);margin-bottom:1.1em;
+}
+.ld-label em{font-style:normal;color:var(--accent)}
+.ld-track{height:.125em;min-height:2px;background:rgba(201,160,212,.12);border-radius:99px;overflow:hidden}
+.ld-fill{height:100%;width:0;background:var(--accent);border-radius:99px;
+  box-shadow:0 0 10px var(--accent);transition:width .18s ease}
+
+/* ── BACKGROUND ───────────────────────────────────────────── */
+.bg{position:fixed;inset:0;z-index:0;
+  background:url('https://images2.alphacoders.com/101/thumb-1920-1011897.jpg') center/cover no-repeat}
+.bg-overlay{position:fixed;inset:0;z-index:1;
+  background:linear-gradient(135deg,rgba(0,0,1,.72) 0%,rgba(30,10,40,.58) 100%)}
+#sparks{position:fixed;inset:0;z-index:2;pointer-events:none}
+
+/* ── DESKTOP ──────────────────────────────────────────────── */
+#app{position:fixed;inset:0;z-index:3;opacity:0;transition:opacity .5s ease;overflow:hidden}
+#app.ready{opacity:1}
+#desktop{position:absolute;inset:0}
+
+/* ── WINDOW ───────────────────────────────────────────────── */
+.win{
+  position:absolute;min-width:200px;
+  background:var(--glass);
+  border-radius:11px;
+  border:1px solid var(--border);
+  box-shadow:0 12px 44px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.04);
+  backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
+  overflow:hidden;
+  transition:box-shadow .3s;
+  animation:shadow-breathe 5s ease-in-out infinite;
+  will-change:transform,opacity,left,top;
+}
+@keyframes shadow-breathe{
+  0%,100%{box-shadow:0 12px 44px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.04)}
+  50%{box-shadow:0 20px 56px rgba(0,0,0,.65),0 0 0 1px rgba(201,160,212,.12),inset 0 1px 0 rgba(255,255,255,.05)}
+}
+.win.minimized{overflow:visible}
+
+.win-bar{
+  display:flex;align-items:center;gap:8px;
+  padding:9px 12px;
+  background:linear-gradient(90deg,rgba(88,55,93,.38),rgba(88,55,93,.12));
+  border-bottom:1px solid var(--border);
+  cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;
+  position:relative;overflow:hidden;
+}
+.win-bar:active{cursor:grabbing}
+.win-bar::after{
+  content:'';position:absolute;top:0;left:-80%;width:60%;height:100%;
+  background:linear-gradient(90deg,transparent,rgba(201,160,212,.09),transparent);
+  animation:bar-shimmer 4s ease-in-out infinite;pointer-events:none;
+}
+@keyframes bar-shimmer{0%{left:-80%}60%,100%{left:120%}}
+.win-dot{
+  width:8px;height:8px;border-radius:50%;flex-shrink:0;
+  background:var(--accent);box-shadow:0 0 7px var(--accent);
+  animation:dot-pulse 3s ease-in-out infinite;
+}
+@keyframes dot-pulse{0%,100%{opacity:1}50%{opacity:.45}}
+.win-title{
+  flex:1;font:600 .62rem/1 'Share Tech Mono',monospace;
+  letter-spacing:.2em;text-transform:uppercase;color:rgba(216,191,216,.5);
+}
+.win-min{
+  width:19px;height:19px;border-radius:50%;flex-shrink:0;
+  border:1px solid rgba(216,191,216,.18);background:rgba(255,255,255,.04);
+  color:rgba(216,191,216,.45);cursor:pointer;
+  font-size:.85rem;line-height:1;display:flex;align-items:center;justify-content:center;
+  transition:border-color .2s,background .2s,color .2s;
+}
+.win-min:hover{border-color:var(--accent);background:rgba(201,160,212,.14);color:var(--thistle)}
+
+.win-body{
+  overflow:hidden;
+  max-height:800px;opacity:1;
+  transition:max-height .44s cubic-bezier(.3,0,.2,1),opacity .32s ease,padding .44s;
+}
+.win.minimized .win-body{max-height:0;opacity:0}
+.win-content{padding:14px}
+
+/* ── PROFILE WINDOW ───────────────────────────────────────── */
+.hero{display:flex;flex-direction:column;align-items:center;gap:10px;padding:6px 0}
+.avatar-ring{
+  width:92px;height:92px;border-radius:50%;padding:3px;
+  background:conic-gradient(#c9a0d4,#9d7ee8,#7eb8e8,#7ee8d4,#e87eb8,#e8a07e,#c9a0d4);
+  box-shadow:0 0 26px rgba(201,160,212,.45);
+  animation:ring-spin 3s linear infinite,avatar-pulse 3s ease-in-out infinite;
+}
+@keyframes ring-spin{to{transform:rotate(360deg)}}
+@keyframes avatar-pulse{
+  0%,100%{box-shadow:0 0 26px rgba(201,160,212,.45)}
+  50%{box-shadow:0 0 44px rgba(201,160,212,.7),0 0 80px rgba(201,160,212,.2)}
+}
+.avatar-inner{
+  width:100%;height:100%;border-radius:50%;
+  background:var(--void);display:flex;align-items:center;justify-content:center;overflow:hidden;
+  animation:ring-counter 3s linear infinite;
+}
+@keyframes ring-counter{to{transform:rotate(-360deg)}}
+.avatar-inner img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.hero-name{
+  font-size:1.35rem;font-weight:700;letter-spacing:.04em;
+  background:linear-gradient(135deg,var(--thistle),var(--accent));
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  animation:name-glow 3s ease-in-out infinite alternate;
+}
+@keyframes name-glow{from{filter:drop-shadow(0 0 6px rgba(201,160,212,.2))}to{filter:drop-shadow(0 0 14px rgba(201,160,212,.55))}}
+.hero-handle{font:400 .72rem/1 'Share Tech Mono',monospace;color:rgba(216,191,216,.4);letter-spacing:.06em}
+.hero-status{
+  display:flex;align-items:center;gap:5px;
+  font:500 .68rem/1 'Share Tech Mono',monospace;color:rgba(201,160,212,.6);
+}
+.status-dot{width:6px;height:6px;border-radius:50%;background:#3dca6e;box-shadow:0 0 6px #3dca6e;animation:dot-pulse 2s ease-in-out infinite}
+
+/* ── INFO WINDOW ──────────────────────────────────────────── */
+.info-grid{display:grid;grid-template-columns:auto 1fr;gap:5px 10px;font-size:.8rem}
+.info-grid dt{color:rgba(216,191,216,.38);font:500 .68rem/1 'Share Tech Mono',monospace;text-transform:uppercase;letter-spacing:.12em;padding-top:2px}
+.info-grid dd{color:var(--thistle)}
+.flag-ru{
+  display:inline-block;width:20px;height:14px;margin-right:7px;vertical-align:-2px;
+  border-radius:2px;box-shadow:0 0 0 1px rgba(255,255,255,.18),0 0 8px rgba(0,57,166,.4);
+  background:linear-gradient(180deg,#ffffff 0 33.33%,#0039a6 33.33% 66.66%,#d52b1e 66.66% 100%);
+  position:relative;
+}
+.age-666{
+  position:relative;display:inline-block;
+  font:700 1rem/1 'Share Tech Mono',monospace;letter-spacing:.18em;
+  color:#ff1a1a;
+  background:linear-gradient(180deg,#ff5a3c 0%,#e00000 45%,#5c0000 100%);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  text-shadow:0 0 8px rgba(255,0,0,.6);
+  filter:drop-shadow(0 0 4px #ff0000) drop-shadow(0 0 12px rgba(255,0,0,.55));
+  animation:evil-flicker 3.2s steps(1,end) infinite,evil-throb 1.6s ease-in-out infinite alternate;
+}
+.age-666::before,.age-666::after{
+  content:attr(data-text);position:absolute;left:0;top:0;
+  -webkit-text-fill-color:currentColor;background:none;pointer-events:none;
+}
+.age-666::before{color:rgba(255,0,60,.7);animation:evil-glitch-a 2.4s infinite steps(1,end);mix-blend-mode:screen}
+.age-666::after{color:rgba(120,0,255,.6);animation:evil-glitch-b 2.9s infinite steps(1,end);mix-blend-mode:screen}
+@keyframes evil-throb{
+  from{filter:drop-shadow(0 0 3px #ff0000) drop-shadow(0 0 8px rgba(255,0,0,.4))}
+  to{filter:drop-shadow(0 0 6px #ff2a00) drop-shadow(0 0 20px rgba(255,0,0,.85))}
+}
+@keyframes evil-flicker{
+  0%,100%{opacity:1}
+  91%{opacity:.35}92%{opacity:1}
+  95%{opacity:.5}96%{opacity:.9}97%{opacity:.25}98%{opacity:1}
+}
+@keyframes evil-glitch-a{
+  0%,88%,100%{transform:translate(0,0);clip-path:inset(0 0 0 0)}
+  90%{transform:translate(-3px,1px);clip-path:inset(10% 0 55% 0)}
+  94%{transform:translate(2px,-1px);clip-path:inset(60% 0 8% 0)}
+}
+@keyframes evil-glitch-b{
+  0%,82%,100%{transform:translate(0,0);clip-path:inset(0 0 0 0)}
+  84%{transform:translate(3px,-1px);clip-path:inset(40% 0 20% 0)}
+  89%{transform:translate(-2px,1px);clip-path:inset(5% 0 70% 0)}
+}
+.country-ru{
+  font-weight:700;letter-spacing:.04em;
+  background:linear-gradient(180deg,#ffffff 0 33.33%,#4d88ff 33.33% 66.66%,#ff4d4d 66.66% 100%);
+  -webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;color:transparent;
+}
+
+/* ── ABOUT WINDOW ─────────────────────────────────────────── */
+.about-label{font:600 .58rem/1 'Share Tech Mono',monospace;letter-spacing:.2em;text-transform:uppercase;color:rgba(201,160,212,.4);margin-bottom:8px}
+.about-text{font-size:.85rem;line-height:1.65;color:rgba(216,191,216,.8);font-style:italic;border-left:2px solid rgba(201,160,212,.22);padding-left:12px}
+
+/* ── MUSIC WINDOW ─────────────────────────────────────────── */
+.music-meta{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+.music-thumb{
+  width:52px;height:52px;border-radius:8px;overflow:hidden;flex-shrink:0;
+  border:1px solid var(--border);background:rgba(88,55,93,.3);
+}
+.music-thumb img{width:100%;height:100%;object-fit:cover}
+.music-info{flex:1;min-width:0}
+.music-title{font:600 .82rem/1.3 'Inter',sans-serif;color:var(--thistle);margin-bottom:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.music-artist{font:400 .72rem/1 'Share Tech Mono',monospace;color:rgba(201,160,212,.55)}
+.eq-bars{display:flex;align-items:flex-end;gap:2px;height:18px;margin-top:4px}
+.eq-bar{width:3px;height:4px;border-radius:2px 2px 0 0;background:var(--accent);transform-origin:bottom}
+.eq-bar:nth-child(1){animation:eq 1.1s .0s ease-in-out infinite alternate}
+.eq-bar:nth-child(2){animation:eq 1.0s .2s ease-in-out infinite alternate}
+.eq-bar:nth-child(3){animation:eq 1.3s .1s ease-in-out infinite alternate}
+.eq-bar:nth-child(4){animation:eq 0.9s .3s ease-in-out infinite alternate}
+.eq-bar:nth-child(5){animation:eq 1.2s .0s ease-in-out infinite alternate}
+@keyframes eq{from{height:4px;opacity:.4}to{height:16px;opacity:1}}
+
+/* ── NAVBAR ───────────────────────────────────────────────── */
+.navbar{
+  position:fixed;bottom:20px;left:50%;transform:translateX(-50%);
+  z-index:20;display:flex;gap:4px;align-items:center;
+  background:rgba(4,2,8,.78);
+  border:1px solid rgba(201,160,212,.12);
+  border-radius:99px;padding:5px 10px;
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  box-shadow:0 4px 24px rgba(0,0,0,.45);
+}
+.nav-btn{
+  background:none;border:none;padding:5px 13px;border-radius:99px;
+  font:500 .72rem/1 'Inter',sans-serif;letter-spacing:.05em;
+  color:rgba(216,191,216,.45);cursor:pointer;
+  transition:color .2s,background .2s;white-space:nowrap;
+}
+.nav-btn:hover{color:var(--thistle);background:rgba(201,160,212,.1)}
+.nav-btn.active{color:var(--accent);background:rgba(201,160,212,.12)}
+.nav-sep{width:1px;height:14px;background:rgba(201,160,212,.14);flex-shrink:0}
+
+/* ── WINDOW BORDER GLOW ───────────────────────────────────── */
+.win::after{
+  content:'';position:absolute;inset:0;border-radius:11px;
+  box-shadow:inset 0 0 0 1px rgba(201,160,212,.0);
+  animation:win-border-glow 4s ease-in-out infinite;
+  pointer-events:none;z-index:5;
+}
+@keyframes win-border-glow{
+  0%,100%{box-shadow:inset 0 0 0 1px rgba(201,160,212,.06)}
+  50%{box-shadow:inset 0 0 0 1px rgba(201,160,212,.26),inset 0 0 18px rgba(201,160,212,.04)}
+}
+.win:nth-child(1)::after{animation-delay:0s}
+.win:nth-child(2)::after{animation-delay:-1.3s}
+.win:nth-child(3)::after{animation-delay:-2.6s}
+.win:nth-child(4)::after{animation-delay:-0.8s}
+
+/* ── CORNER TICKS ─────────────────────────────────────────── */
+.win-corner{position:absolute;width:10px;height:10px;border-color:rgba(201,160,212,.35);border-style:solid;pointer-events:none;z-index:6;transition:border-color .3s}
+.win:hover .win-corner{border-color:rgba(201,160,212,.65)}
+.win-corner.tl{top:5px;left:5px;border-width:2px 0 0 2px;border-radius:3px 0 0 0}
+.win-corner.tr{top:5px;right:5px;border-width:2px 2px 0 0;border-radius:0 3px 0 0}
+.win-corner.bl{bottom:5px;left:5px;border-width:0 0 2px 2px;border-radius:0 0 0 3px}
+.win-corner.br{bottom:5px;right:5px;border-width:0 2px 2px 0;border-radius:0 0 3px 0}
+
+/* ── NAVBAR PULSE ─────────────────────────────────────────── */
+.navbar{animation:navbar-glow 5s ease-in-out infinite}
+@keyframes navbar-glow{
+  0%,100%{box-shadow:0 4px 24px rgba(0,0,0,.45)}
+  50%{box-shadow:0 4px 32px rgba(0,0,0,.55),0 0 20px rgba(201,160,212,.12)}
+}
+
+/* ── YT PLAYER ────────────────────────────────────────────── */
+.yt-player{position:relative;width:100%;padding-top:56.25%;border-radius:7px;overflow:hidden;background:#000}
+.yt-player iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.yt-link{display:inline-block;margin-top:8px;font:500 .68rem/1 'Share Tech Mono',monospace;color:rgba(201,160,212,.6);text-decoration:none}
+.yt-link:hover{color:var(--accent)}
+
+/* ── RESPONSIVE ───────────────────────────────────────────── */
+@media(max-width:680px){
+  #desktop{position:relative;padding:12px 10px 80px}
+  .win{position:relative!important;left:auto!important;top:auto!important;width:auto!important;margin-bottom:12px}
+  .win-bar{cursor:default}
+  #app{overflow-y:auto}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+
+<!-- Loader -->
+<div id="loader" role="status" aria-live="polite">
+  <div class="ld-wrap">
+    <div class="ld-label">Loading <em id="ldSub"></em></div>
+    <div class="ld-track"><div class="ld-fill" id="ldFill"></div></div>
+  </div>
+</div>
+
+<!-- Background -->
+<div class="bg" aria-hidden="true"></div>
+<div class="bg-overlay" aria-hidden="true"></div>
+<canvas id="sparks" aria-hidden="true"></canvas>
+
+<!-- App shell -->
+<div id="app" role="main" aria-hidden="true">
+<div id="desktop">
+
+  <!-- PROFILE WINDOW -->
+  <div class="win" id="win-profile" style="left:20px;top:70px;width:224px">
+    <div class="win-bar">
+      <span class="win-dot"></span>
+      <span class="win-title">Profile</span>
+      <button class="win-min" title="Minimize">─</button>
+    </div>
+    <div class="win-body"><div class="win-content">
+      <div class="hero">
+        <div class="avatar-ring" aria-hidden="true">
+          <div class="avatar-inner">
+            <img src="https://xatimg.com/image/bnI8rSUob9Ca.png" alt="Sage's avatar" loading="lazy">
+          </div>
+        </div>
+        <span class="hero-name" id="heroName">Sage</span>
+        <span class="hero-handle">(93939393)</span>
+        <span class="hero-status"><span class="status-dot"></span>Active</span>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- INFO WINDOW -->
+  <div class="win" id="win-info" style="left:20px;top:304px;width:224px">
+    <div class="win-bar">
+      <span class="win-dot"></span>
+      <span class="win-title">Info</span>
+      <button class="win-min" title="Minimize">─</button>
+    </div>
+    <div class="win-body"><div class="win-content">
+      <dl class="info-grid">
+        <dt>Name</dt><dd>Sage</dd>
+        <dt>Country</dt><dd><span class="flag-ru" role="img" aria-label="Flag of Russia"></span><span class="country-ru">Rusia</span></dd>
+        <dt>Age</dt><dd><span class="age-666" data-text="666">666</span></dd>
+        <dt>Hobbies</dt><dd>Movies &amp; Games</dd>
+      </dl>
+    </div></div>
+  </div>
+
+  <!-- ABOUT WINDOW -->
+  <div class="win" id="win-about" style="left:262px;top:70px;width:520px">
+    <div class="win-bar">
+      <span class="win-dot"></span>
+      <span class="win-title">About</span>
+      <button class="win-min" title="Minimize">─</button>
+    </div>
+    <div class="win-body"><div class="win-content">
+      <div class="about-label">Bio</div>
+      <p class="about-text">They reach for the heavens, begging never to fade. We walk the shadows, cursed to outlive every star.</p>
+    </div></div>
+  </div>
+
+  <!-- MUSIC WINDOW -->
+  <div class="win" id="win-music" style="left:262px;top:200px;width:520px">
+    <div class="win-bar">
+      <span class="win-dot"></span>
+      <span class="win-title">Now Playing</span>
+      <button class="win-min" title="Minimize">─</button>
+    </div>
+    <div class="win-body"><div class="win-content">
+      <div class="music-meta">
+        <div class="music-thumb">
+          <img id="musicThumb" src="https://i.ytimg.com/vi/DJvKyG1ZkXA/hqdefault.jpg" alt="Now Playing thumbnail">
+        </div>
+        <div class="music-info">
+          <div class="music-title" id="musicTitle">Hell Rain</div>
+          <div class="music-artist" id="musicArtist">Trippie Redd ft. Lil Wayne, HoodyBaby</div>
+          <div class="eq-bars" id="eqBars">
+            <div class="eq-bar"></div><div class="eq-bar"></div>
+            <div class="eq-bar"></div><div class="eq-bar"></div>
+            <div class="eq-bar"></div>
+          </div>
+        </div>
+      </div>
+      <div class="yt-player" id="ytPlayer"></div>
+      <a class="yt-link" href="https://www.youtube.com/watch?v=DJvKyG1ZkXA" target="_blank" rel="noopener">Watch on YouTube ↗</a>
+    </div></div>
+  </div>
+
+</div><!-- #desktop -->
+</div><!-- #app -->
+
+<!-- Navbar -->
+<nav class="navbar" role="navigation" aria-label="Sections">
+  <button class="nav-btn" data-win="win-about">About</button>
+  <span class="nav-sep" aria-hidden="true"></span>
+  <button class="nav-btn" data-win="win-info">Info</button>
+  <span class="nav-sep" aria-hidden="true"></span>
+  <button class="nav-btn" data-win="win-music">♪ Now Playing</button>
+</nav>
+
+<script>
+/* ── SPARKLES ──────────────────────────────────────────────── */
+(function(){
+  try{
+    const cv = document.getElementById('sparks');
+    const cx = cv.getContext('2d');
+    let W, H, sparks = [];
+    function resize(){W=cv.width=innerWidth;H=cv.height=innerHeight}
+    resize();
+    window.addEventListener('resize',resize);
+
+    function spawn(){
+      return{x:Math.random()*W,y:Math.random()*H,
+        vx:(Math.random()-.5)*.4,vy:(Math.random()-.5)*.4,
+        life:0,maxLife:80+Math.random()*80,size:Math.random()*2+.5};
+    }
+    for(let i=0;i<60;i++){const s=spawn();s.life=Math.random()*s.maxLife;sparks.push(s)}
+
+    function star(cx,x,y,r){
+      cx.beginPath();
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4,len=i%2?r*.38:r;
+        i===0?cx.moveTo(x+Math.cos(a)*len,y+Math.sin(a)*len):cx.lineTo(x+Math.cos(a)*len,y+Math.sin(a)*len);
+      }
+      cx.closePath();
+    }
+
+    function loop(){
+      cx.clearRect(0,0,W,H);
+      sparks.forEach((s,i)=>{
+        s.life++;s.x+=s.vx;s.y+=s.vy;
+        if(s.life>=s.maxLife)sparks[i]=spawn();
+        const t=s.life/s.maxLife;
+        const alpha=t<.3?t/.3:t>.7?(1-t)/.3:1;
+        cx.save();cx.globalAlpha=alpha*.5;
+        cx.fillStyle=`hsl(${290+Math.sin(s.life*.05)*20},60%,78%)`;
+        star(cx,s.x,s.y,s.size*alpha);cx.fill();cx.restore();
+      });
+      requestAnimationFrame(loop);
+    }
+    loop();
+
+    cv.addEventListener('click',e=>{
+      for(let i=0;i<8;i++){
+        const s=spawn();s.x=e.clientX;s.y=e.clientY;s.size=1.5+Math.random()*2;s.life=0;
+        sparks.push(s);
+      }
+      if(sparks.length>120)sparks.splice(0,sparks.length-120);
+    });
+  }catch(_){}
+})();
+
+/* ── LOADER (cu fallback de siguranță) ─────────────────────── */
+(function(){
+  const fill=document.getElementById('ldFill');
+  const sub=document.getElementById('ldSub');
+  const loader=document.getElementById('loader');
+  const app=document.getElementById('app');
+  let opened=false;
+
+  function openApp(){
+    if(opened)return;
+    opened=true;
+    loader.classList.add('fade');
+    setTimeout(()=>{
+      loader.style.display='none';
+      app.removeAttribute('aria-hidden');
+      app.classList.add('ready');
+      setInitialPositions();
+      setTimeout(dealCards,80);
+      setTimeout(setupDrag,20);
+      setupNavbar();
+    },350);
+  }
+
+  const frames=[[10,''],[30,'Sage'],[65,'Sage'],[85,'Sage'],[100,'Sage']];
+  let fi=0;
+  const tick=setInterval(()=>{
+    if(fi>=frames.length){clearInterval(tick);openApp();return}
+    const[pct,txt]=frames[fi++];
+    fill.style.width=pct+'%';sub.textContent=txt;
+    if(pct===100){clearInterval(tick);setTimeout(openApp,250);}
+  },180);
+
+  setTimeout(openApp,3500);
+})();
+
+/* ── INITIAL POSITIONS ─────────────────────────────────────── */
+let deskScale=1;
+const DESIGN_W=760,DESIGN_H=600,NAV_SPACE=80;
+function setInitialPositions(){
+  const desk=document.getElementById('desktop');
+  const vw=window.innerWidth,vh=window.innerHeight;
+  if(vw<=680){
+    deskScale=1;
+    desk.style.width=desk.style.height=desk.style.transform=desk.style.transformOrigin='';
+    document.querySelectorAll('.win').forEach(w=>{w.style.left=w.style.top=w.style.width=''});
+    return;
+  }
+  const fit=Math.min((vw-32)/DESIGN_W,(vh-NAV_SPACE)/DESIGN_H);
+  deskScale=fit<=1?Math.max(.35,fit):fit<=1.6?1+(fit-1)*.1:1.06*Math.pow(fit/1.6,.8);
+  const W=vw/deskScale,H=vh/deskScale;
+  desk.style.width=W+'px';desk.style.height=H+'px';
+  desk.style.transformOrigin='0 0';desk.style.transform=`scale(${deskScale})`;
+  const lW=224,gap=16,rW=520;
+  const lX=Math.round((W-(lW+gap+rW))/2);
+  const rX=lX+lW+gap;
+  const topY=Math.max(12,Math.round((H-NAV_SPACE/deskScale-DESIGN_H)/2));
+  const positions={
+    'win-profile':{x:lX,y:topY,w:lW},
+    'win-info':{x:lX,y:topY+275,w:lW},
+    'win-about':{x:rX,y:topY,w:rW},
+    'win-music':{x:rX,y:topY+150,w:rW},
+  };
+  Object.entries(positions).forEach(([id,{x,y,w}])=>{
+    const el=document.getElementById(id);
+    if(!el)return;
+    el.style.left=x+'px';el.style.top=y+'px';el.style.width=w+'px';
+  });
+}
+
+window.addEventListener('resize',setInitialPositions);
+window.addEventListener('orientationchange',setInitialPositions);
+
+/* ── DEAL FROM CENTER ──────────────────────────────────────── */
+function dealCards(){
+  const boxes=document.querySelectorAll('.win');
+  const vcx=innerWidth/2,vcy=innerHeight/2;
+  boxes.forEach((b,i)=>{
+    const r=b.getBoundingClientRect();
+    const dx=(vcx-(r.left+r.width/2))/deskScale,dy=(vcy-(r.top+r.height/2))/deskScale;
+    b.style.transition='none';b.style.opacity='0';
+    b.style.transform=`translate(${dx}px,${dy}px) scale(.7)`;
+    setTimeout(()=>{
+      const delay=60+i*90;
+      b.style.transition=`transform 600ms cubic-bezier(.22,.9,.28,1) ${delay}ms, opacity 480ms ease ${delay}ms`;
+      b.style.transform='';b.style.opacity='';
+    },30+i*12);
+  });
+}
+
+/* ── DRAG ──────────────────────────────────────────────────── */
+let zTop=10;
+function setupDrag(){
+  document.querySelectorAll('.win').forEach(win=>{
+    const bar=win.querySelector('.win-bar');
+    const minBtn=win.querySelector('.win-min');
+    let dragging=false,sx=0,sy=0,ox=0,oy=0;
+
+    win.addEventListener('pointerdown',()=>{ win.style.zIndex=++zTop; });
+
+    bar.addEventListener('pointerdown',e=>{
+      if(e.target===minBtn||minBtn.contains(e.target))return;
+      dragging=true;sx=e.clientX;sy=e.clientY;
+      ox=win.offsetLeft;oy=win.offsetTop;
+      bar.setPointerCapture(e.pointerId);
+      win.style.transition='box-shadow .3s';
+      win.style.animation='none';
+      document.querySelectorAll('iframe').forEach(f=>f.style.pointerEvents='none');
+      e.preventDefault();
+    });
+
+    bar.addEventListener('pointermove',e=>{
+      if(!dragging)return;
+      win.style.left=(ox+(e.clientX-sx)/deskScale)+'px';
+      win.style.top=(oy+(e.clientY-sy)/deskScale)+'px';
+    });
+
+    bar.addEventListener('pointerup',()=>{
+      if(!dragging)return;
+      dragging=false;
+      win.style.animation='shadow-breathe 5s ease-in-out infinite';
+      document.querySelectorAll('iframe').forEach(f=>f.style.pointerEvents='');
+    });
+
+    minBtn.addEventListener('click',e=>{
+      e.stopPropagation();
+      win.classList.toggle('minimized');
+      updateNavActive();
+    });
+  });
+}
+
+/* ── NAVBAR ────────────────────────────────────────────────── */
+function setupNavbar(){
+  document.querySelectorAll('.nav-btn').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      const target=document.getElementById(btn.dataset.win);
+      if(target){
+        target.classList.toggle('minimized');
+        updateNavActive();
+      }
+    });
+  });
+  updateNavActive();
+}
+
+function updateNavActive(){
+  document.querySelectorAll('.nav-btn').forEach(btn=>{
+    const target=document.getElementById(btn.dataset.win);
+    if(target)btn.classList.toggle('active',!target.classList.contains('minimized'));
+  });
+}
+
+/* ── YOUTUBE ───────────────────────────────────────────────── */
+(function(){
+  const DEFAULT_ID='DJvKyG1ZkXA';
+  let q='';
+  try{q=decodeURIComponent(location.search.slice(1))}catch(e){q=location.search.slice(1)}
+  const m=q.match(/(?:[?&]v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/)||q.match(/^([\w-]{11})(?:&|$)/);
+  const id=m?m[1]:DEFAULT_ID;
+
+  const f=document.createElement('iframe');
+  f.title='Video de YouTube';
+  f.allow='autoplay; encrypted-media; picture-in-picture';
+  f.referrerPolicy='strict-origin-when-cross-origin';
+  f.allowFullscreen=true;
+  f.dataset.id=id;
+  document.getElementById('ytPlayer').append(f);
+  f.src='https://www.youtube-nocookie.com/embed/'+id+'?playsinline=1';
+
+  document.getElementById('musicThumb').src='https://i.ytimg.com/vi/'+id+'/hqdefault.jpg';
+  document.querySelector('.yt-link').href='https://www.youtube.com/watch?v='+id;
+})();
+
+/* ── CORNER TICKS (injected) ───────────────────────────────── */
+document.querySelectorAll('.win').forEach(win=>{
+  ['tl','tr','bl','br'].forEach(cls=>{
+    const c=document.createElement('div');
+    c.className='win-corner '+cls;
+    c.setAttribute('aria-hidden','true');
+    win.appendChild(c);
+  });
+});
+</script>
+</body>
+</html>
